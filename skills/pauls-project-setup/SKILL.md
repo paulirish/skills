@@ -1,31 +1,24 @@
 ---
 name: pauls-project-setup
-description: Paul's modern stack conventions for new projects (pnpm, native node test, esbuild, buildless-types, hardened GitHub Actions with zizmor). Consult when starting a new project, repository, or CI workflow.
+description: Paul's stack and tooling conventions for new projects, repositories, and CI workflows.
 ---
 
 # Paul's Project Setup
 
-When setting up a new project or initializing a repository, use this modern stack and these specific configuration conventions.
+Use these baseline conventions when initializing a project, configuring tooling, or adding CI workflows.
 
-## Core Stack Strategy
+## Stack & Tooling
 
-We use this specific stack to maximize execution speed, minimize configuration overhead, and avoid slow build steps during development.
+- **Package Manager & Runtime**: `pnpm`, ESM (`"type": "module"`), and Node.js 24+ (`"engines": { "node": ">=24" }`). Execute Node `.ts` files directly (`node script.ts`).
+- **Isomorphic Core**: Keep core logic in DOM-free modules testable directly in Node (`node --test`), with a thin browser presentation layer.
+- **TypeScript**: Write `.ts` for both Node and client-side code, checked via a single root `tsconfig.json` (`target: "esnext"`, `module: "nodenext"`, `erasableSyntaxOnly: true`, `verbatimModuleSyntax: true`, `allowImportingTsExtensions: true`, `noEmit: true`, `strict: true`, `skipLibCheck: true`). For intentionally zero-build browser modules, use the `buildless-types` skill (`.js` + JSDoc).
+- **Bundling**:
+  - **Vite 8**: Standalone browser apps rooted at `index.html` (assets, WASM/WebGL, HMR).
+  - **`esbuild`**: Node-served companion UIs, Chrome extensions (`iife`/`esm`), Web Workers, and `scripts/build.js` pipelines.
+  - **`tsdown`**: npm packages, libraries, and published CLIs.
+- **Testing**: `node --test`.
 
-- **Package Manager**: `pnpm` (for strict dependency resolution and speed)
-- **Runtime**: Node.js 24+ (`"engines": { "node": ">=24" }` in `package.json`) for native TypeScript execution, `Map.groupBy`, and modern V8 features.
-- **Type Checking**: `buildless-types` standard (JSDoc or Erasable Syntax with `tsc --noEmit` to get type safety without the overhead of a build step)
-- **Testing**: Node.js native test runner (`node --test`)`. We avoid Jest entirely because it is notoriously slow and requires complex transpilation pipelines.
-- **Bundler / Dev Server**: `esbuild` (for fast Node.js tooling compilation).
-- **Linting**: `oxlint` (for ultra-fast linting without ESLint overhead).
-- **Isomorphic Core**: Keep core orchestration, logic, and math in a browser-agnostic library testable directly in Node.js. The Web UI should be a thin presentation layer. This allows coding agents to iterate and test logic instantly via CLI/Node unit tests without browser automation overhead (which is ~20x slower).
-
-## Configuration Standards
-
-Apply these baseline settings to enable the preferred workflow.
-
-### 1. `package.json` Scripts & Settings
-
-Ensure the project is an ES Module and defines standard scripts inspired by Paul's existing projects:
+## `package.json`
 
 ```json
 {
@@ -35,7 +28,7 @@ Ensure the project is an ES Module and defines standard scripts inspired by Paul
   },
   "scripts": {
     "test": "pnpm run typecheck && pnpm run test:node",
-    "test:node": "node --test test/**/*.test.js",
+    "test:node": "node --test test/**/*.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "preflight": "pnpm typecheck && pnpm lint && pnpm test"
@@ -43,21 +36,7 @@ Ensure the project is an ES Module and defines standard scripts inspired by Paul
 }
 ```
 
-### 2. Type Safety (`buildless-types`)
-- Use modern Node.js features to run `.ts` files directly using erasable syntax, or use complete JSDoc annotations in `.js` files.
-- The `tsconfig.json` should align with the `buildless-types` skill constraints (e.g., `erasableSyntaxOnly: true`, `verbatimModuleSyntax: true`, `allowImportingTsExtensions: true`).
-- Execute files directly with `node script.ts`. **Do not use** tools like `npx tsx` or `ts-node`.
-
-### 3. Testing
-- Prefer the built-in Node.js test runner (`node --test`) for unit and integration testing. It requires zero configuration and runs extremely fast.
-- If a richer ecosystem or browser-like testing environment is required, use `vitest`.
-- Avoid `jest` completely due to its performance overhead and configuration complexity.
-
-### 4. Bundling
-- Use `esbuild` for fast Node.js CLI tooling compilation or generic JS bundling.
-
-### 5. Linting
-- Use `oxlint` for ultra-fast linting. Configure it with a `.oxlintrc.json` file in the root of the project using the following template:
+## Linting (`.oxlintrc.json`)
 
 ```json
 {
@@ -89,31 +68,13 @@ Ensure the project is an ES Module and defines standard scripts inspired by Paul
 }
 ```
 
-### 6. GitHub Actions & CI Hardening
-When adding `.github/workflows/*.yml`, harden them for [Zizmor](https://docs.zizmor.sh/):
+## GitHub Actions & CI
 
-- **Pin every `uses:` to a full 40-char commit SHA** with the version tag as a trailing comment (tags are mutable; SHAs are not):
-  ```yaml
-  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-    with:
-      persist-credentials: false
-  ```
-- **Least-privilege permissions**: set `permissions: contents: read` at the workflow level (or `permissions: {}` at workflow level and grant write scopes per-job only where needed).
-- **Avoid persisted credentials (`artipacked`)**: set `persist-credentials: false` on `actions/checkout` unless a subsequent step explicitly needs to push commits or tags.
-- **Named jobs, concurrency, Node 24 actions**: give every job a `name:`, cancel superseded PR runs with `concurrency`, and set `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`.
-- **Audit locally with `zizmor`** before committing workflow changes (`--fix=all` auto-pins bare tags and adds `persist-credentials: false`, though always review its diff):
+- **`.github/workflows/ci.yml`**: Trigger on push to `main` and `pull_request`, with top-level `permissions: contents: read`, PR-only `concurrency` cancellation, and `env: FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true`. Single named job on `ubuntu-latest`: `actions/checkout@v7` (`persist-credentials: false`), `pnpm/action-setup@v6`, `actions/setup-node@v7` (Node 24, `pnpm` cache), `pnpm install --frozen-lockfile`, and `pnpm run preflight`.
+- **`.github/dependabot.yml`**:
+  - `npm`: weekly on Sunday, `open-pull-requests-limit: 2`, 7-day `cooldown`, ignore `version-update:semver-major` for `*`, and a single group (`everything: "*"`).
+  - `github-actions`: monthly, `open-pull-requests-limit: 1`, 14-day `cooldown`, and a single group (`all: "*"`).
+- **Zizmor**: Pin every `uses:` to a commit SHA (`# vX.Y.Z` comment) and audit with:
   ```sh
-  uvx zizmor@1.25.2 --persona=pedantic --gh-token="$(gh auth token)" .github/
-  ```
-- **Keep pinned SHAs updated with Dependabot** in `.github/dependabot.yml` (monthly schedule + cooldown avoids noise and supply-chain churn):
-  ```yaml
-  version: 2
-  updates:
-    - package-ecosystem: "github-actions"
-      directory: "/"
-      schedule:
-        interval: "monthly"
-      open-pull-requests-limit: 1
-      cooldown:
-        default-days: 14
+  uvx zizmor@1.25.2 --fix=all --persona=pedantic --gh-token="$(gh auth token)" .github/
   ```
