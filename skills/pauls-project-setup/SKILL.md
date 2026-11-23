@@ -38,6 +38,8 @@ Use these baseline conventions when initializing a project, configuring tooling,
 
 ## Linting (`.oxlintrc.json`)
 
+For the minimal AST-only baseline, use `.oxlintrc.json` below; for the full standalone type-aware setup (`oxlint.config.ts` + `tsrs`) and how both work, see [references/linting.md](references/linting.md).
+
 ```json
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
