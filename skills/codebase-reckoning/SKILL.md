@@ -4,8 +4,8 @@ description: >-
   Finds the big structural simplifications in an overgrown or vibe-coded
   codebase, asks the policy questions that unlock deleting whole layers, and
   lands them as net-negative refactors. Use when inheriting a messy repo or
-  asked where the big cuts are. Don't use for single-file cleanup or diff
-  review (accretion-bouncer).
+  asked where the big cuts are. Don't use for single-file cleanup, diff review
+  (accretion-bouncer), or from-scratch v2 rewrites (rethink).
 ---
 
 # Codebase Reckoning
@@ -23,7 +23,7 @@ You've just joined this project as a staff engineer. It runs, but it grew by pat
 
 ## Workflow
 
-Read-only through step 3. Keep a ledger in a scratch dir outside the repo (`reckoning.md`): framing note, baseline, rulings, owner questions, moves with bets, status. Write each step's output there and re-read it before each move.
+Read-only through step 3. Keep a ledger (`reckoning.md`) in a scratch dir outside the repo (or a gitignored dir if sandboxed): framing note, baseline, rulings, owner questions, moves with bets, status. Write each step's output there and re-read it before each move.
 
 ### 1. Recon
 
@@ -39,7 +39,6 @@ Read-only through step 3. Keep a ledger in a scratch dir outside the repo (`reck
 
    Recon is done when you can name the root causes and the questions that would change the plan.
 5. **Verify.** Open every `file:line` you'll show the user and recompute every LOC count yourself. Confirm each reported bug by reading the code path (or reproducing it), and keep the confirmed ones as a separate list in the ledger; they're reported alongside the moves, not folded into them.
-6. **Clean-sheet design.** Spawn a fresh subagent that never sees the repo. Brief it with only the behavior note from 1.2, the confirmed world facts (external formats, API quirks, platform constraints), and what must not break. Don't give it the repo path or any file, module, or class names from the code. Ask it to design the system from scratch: core data shapes, where external input gets parsed, the modules and how data flows between them, and which libraries it would lean on. Save its answer as `clean-sheet.md`. Agents that have read the code tend to keep whatever layer they read, including a half-finished replacement; this design is the check against that.
 
 **Dead means unreachable from everywhere:** callers, framework routing conventions, string-keyed dispatch, reflection, package exports, persisted data in old shapes, and deployed clients on old wire formats. If unsure, it's a question, not a deletion.
 
@@ -55,6 +54,8 @@ If the user hasn't said, also ask what change keeps hurting and what must not br
 
 ### 3. Moves
 
+First, run a **clean-sheet design**: spawn a fresh subagent that never sees the repo. Brief it with only the behavior note from 1.2, the confirmed world facts (external formats, API quirks, platform constraints), and the rulings and "what must not break" invariants from Step 2. Don't give it the repo path or any file, module, or class names from the code, and tell it not to inspect the workspace. Ask it to design the system from scratch: core data shapes, where external input gets parsed, the modules and how data flows between them, and which libraries it would lean on. Save its answer as `clean-sheet.md` in the scratch dir. Agents that have read the code tend to keep whatever layer they read, including a half-finished replacement; this design is the check against that.
+
 Group symptoms under the single change that removes them together. Compare the repo against `clean-sheet.md`: every layer, representation, or hand-rolled mechanism the repo has that the clean design doesn't is a candidate move, and every one you keep needs a one-line reason. Propose up to 5 moves, ranked; one decisive move beats five medium ones, and zero is a valid answer. Label each `C#` (behavior cut the user approved) or `S#` (strict no-op), and note which `C#` shrink which `S#`. Cuts still waiting on an answer don't take a slot; list them separately with the question they depend on. For each move:
 
 - **Shift:** current framing → replacement invariant, data shape, or owner; what it deletes.
@@ -64,16 +65,16 @@ Group symptoms under the single change that removes them together. Compare the r
 
 Every move lands incrementally with the app working after each step. If the honest answer is "rewrite this subsystem," report that as its own finding and hand off to a planning or v2-design skill (e.g., `rethink`).
 
-Write in the repo's own terms and plain English; the authors may read it. Before presenting, send the plan to `grizz` (via `grizzled-red-teaming`: TARGET = moves with their verified `file:line` refs, INTENT = rulings, ABANDONED = rejected moves, OUT OF SCOPE = owner questions) and fold in its verdict. If `grizz` isn't available, say so in the ledger and continue. Then stop and ask which moves to execute.
+Write in the repo's own terms and plain English; the authors may read it. Before presenting, send the plan to `grizz` (via `grizzled-red-teaming`: TARGET = moves with their verified `file:line` refs, INTENT = rulings, ABANDONED = rejected moves, OUT OF SCOPE = owner questions) and fold in its verdict. If `grizz` isn't installed, spawn a fresh skeptical-reviewer subagent with the same four-field packet. Then stop and ask which moves to execute.
 
 ### 4. Execute
 
-One move per commit; never mix a `C#` and an `S#` in one working tree.
+Require a clean working tree before starting (confirm whether to branch if on the default branch). One move per commit; never mix a `C#` and an `S#` in one working tree.
 
-1. Before each move, check open PRs (`gh pr list --state open --json number,files`) and defer or ask on overlap.
+1. Before each move, if on GitHub with `gh` available, check open PRs (`gh pr list --state open --json number,files`) and defer or ask on overlap.
 2. Land `C#` cuts first, with their obsolete tests, so later refactors touch less.
 3. For `S#`: pin behavior at the surviving module's boundary, delete mock-echo tests and test-only hooks, then collapse layers—keeping functions shallow, removing single-caller wrappers and duplicate passes, and preferring readable, boring code. Run `accretion-bouncer` on the diff if available.
-4. If a move needs more than 2 unforeseen fix-ups or exceeds 2× its blast radius, `git restore` and re-scope with the user. Never add adapter shims to force it through.
-5. After each move, run tests and compare `git diff --stat` with the bet. Net-positive or a >2× miss: stop and report.
+4. If a move needs more than 2 unforeseen fix-ups or exceeds 2× its blast radius, roll it back (`git restore` plus removing any untracked files the move created) and re-scope with the user. Never add adapter shims to force it through.
+5. After each move, run tests and compare `git diff --stat` with the bet. Net-positive prod LOC or a reduction >2× worse than the bet: stop and report.
 
 Finish with a retired-concepts list (what was cut, why, commit), one line each, in an existing `AGENTS.md` or `ARCHITECTURE.md` if one exists or the user asks. Route vocabulary changes to `lexicon` if available.
