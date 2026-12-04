@@ -8,6 +8,8 @@ npx skills add paulirish/skills --skill <skill-name>
 
 - **[grizzled-red-teaming](skills/grizzled-red-teaming/SKILL.md)** aka "Grizz". Adversarial reviewer. Interrogates the premise (XY problem), and more. He's a pain in the ass sometimes. :) 
 - **[accretion-bouncer](skills/accretion-bouncer/SKILL.md)** Agents solve problems by adding code (thus "accretion"). Never taking away. Like a burly bouncer at the door, this review agent challenges complexity and looks to solve the problem at a lower level, reducing the size of the patch.
+- **[codebase-reckoning](skills/codebase-reckoning/SKILL.md)** Finds the big structural simplifications in an overgrown or vibe-coded codebase, asks the policy questions that unlock deleting whole layers, and lands them as net-negative refactors.
+- **[rethink](skills/rethink/SKILL.md)** Rethinks an existing project as a from-scratch v2 without v1's warts—using code-blind designers and a v1 harvester—and writes up the comparison.
 - **[lexicon](skills/lexicon/SKILL.md)**. If you've noticed inconsistent terminology infecting your codebase, this corrals it. 
 - **[authoring-agentic-skills](skills/authoring-agentic-skills/SKILL.md)**. Agents typically overcomplicate scripts. This enforces a good balance between the agentic components and the deterministic scripted bits.
 
